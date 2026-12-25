@@ -67,6 +67,18 @@ function ensureInit() {
   if (!options) tracker.init();
 }
 
+/** 1行モードの矢印キー。横書きは ↑↓、縦書きは →（前）←（次） */
+function lineStepForKey(key) {
+  const [prev, next] = settings.verticalWriting ? ["ArrowRight", "ArrowLeft"] : ["ArrowUp", "ArrowDown"];
+  return key === next ? "next" : key === prev ? "prev" : null;
+}
+
+/** 文字の入力欄など、矢印キーを自分で使う要素の上か（Shadow DOM の中も見る） */
+function usesArrowKeys(e) {
+  const el = e.composedPath()[0];
+  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+}
+
 function onKeyDown(e) {
   if (e.key === "Escape") {
     if (ui?.open) {
@@ -77,6 +89,15 @@ function onKeyDown(e) {
       tracker.stop();
     }
     return;
+  }
+  const modified = e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing;
+  if (active && settings.lineModeEnabled && !modified && !usesArrowKeys(e) && !ui?.isInPanel(e)) {
+    const kind = lineStepForKey(e.key);
+    if (kind && overlay.stepLine(kind)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
   }
   if (!options.shortcuts || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
   // e.code で判定（macOS の Option キーで e.key が別の文字になるため）
@@ -127,6 +148,7 @@ const tracker = {
         shortcuts: options.shortcuts,
         fontPicker: options.fontPicker,
         zIndex: options.zIndex,
+        onStepLine: (kind) => overlay?.stepLine(kind),
       });
       ui.mount();
       if (session.active) tracker.start();

@@ -179,17 +179,17 @@
 /* ---- 表示ボタン + Fit Screen ---- */
 .rt-run {
   display: flex;
+  gap: 10px;
   width: 100%;
   min-height: 48px;
-  border-radius: 9999px;
-  overflow: hidden;
-  box-shadow: var(--elev-1);
 }
 
 .rt-run button {
   border: none;
+  border-radius: 9999px;
   background: var(--primary);
   color: var(--on-primary);
+  box-shadow: var(--elev-1);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -199,6 +199,13 @@
 
 .rt-run button:hover {
   filter: brightness(1.05);
+}
+
+/* 「ガイドを終了」と、オフの「画面いっぱい」は淡い青 */
+.is-active .rt-run-main,
+.rt-run-fit[aria-pressed="false"] {
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface-lowest)) !important;
+  color: var(--primary) !important;
 }
 
 .rt-run-main {
@@ -216,18 +223,13 @@
 }
 
 .rt-run-fit {
-  flex: 0 0 52px;
+  flex: 0 0 48px;
   padding: 0;
-  border-left: 1px solid color-mix(in srgb, var(--on-primary) 28%, transparent) !important;
 }
 
 .rt-run-fit svg {
   width: 22px;
   height: 22px;
-}
-
-.rt-run-fit[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--on-primary) 16%, var(--primary));
 }
 
 .rt-run .rt-icon-fit-exit,
@@ -240,19 +242,6 @@
 .rt-run-fit[aria-pressed="true"] .rt-icon-fit-exit,
 .is-active .rt-run-main .rt-icon-stop {
   display: block;
-}
-
-.is-active .rt-run button {
-  background: var(--surface-high);
-  color: var(--on-surface);
-}
-
-.is-active .rt-run-fit {
-  border-left-color: color-mix(in srgb, var(--on-surface) 18%, transparent) !important;
-}
-
-.is-active .rt-run-fit[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--on-surface) 12%, var(--surface-high));
 }
 
 /* ---- 本体 ---- */
@@ -296,6 +285,122 @@
 
 .rt-row + .rt-row {
   margin-top: 8px;
+}
+
+.rt-row--tight {
+  gap: 8px;
+}
+
+.rt-label--inline {
+  margin: 0;
+}
+
+.rt-slider-end {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+}
+
+/* ガイドのテーマ */
+.rt-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rt-preset {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 8px;
+  background: var(--surface-lowest);
+  font-weight: 600 !important;
+  line-height: 1.35;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.rt-preset:hover {
+  border-color: var(--outline);
+  box-shadow: 0 4px 12px rgba(28, 27, 24, 0.08);
+}
+
+.rt-preset[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 5%, var(--surface-lowest));
+  color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary), 0 6px 16px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.rt-preset[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--surface-lowest);
+  border-radius: 50%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round' d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 12px 12px no-repeat,
+    var(--primary);
+}
+
+/* 見本：白い紙に文字の行を並べ、上下をマスク、中央をガイドの色で覆う */
+.rt-swatch {
+  height: 40px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 6px;
+  background:
+    linear-gradient(to bottom, var(--swatch-mask) 0 34%, var(--swatch-gap) 34% 66%, var(--swatch-mask) 66% 100%),
+    repeating-linear-gradient(to bottom, #fff 0 5px, #9a9a9a 5px 7px, #fff 7px 9px) 8px 0 / calc(100% - 16px) 100% no-repeat,
+    #fff;
+}
+
+.rt-customize {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  margin: 6px 0 0 auto !important;
+  padding: 4px 6px 4px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+}
+
+.rt-customize:hover {
+  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
+}
+
+.rt-customize.is-on {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.rt-customize svg {
+  width: 17px;
+  height: 17px;
+}
+
+.rt-customize[aria-expanded="true"] .rt-icon-chevron {
+  transform: rotate(180deg);
+}
+
+.rt-custom {
+  border-top: 1px solid color-mix(in srgb, var(--outline-variant) 72%, transparent);
+  background: var(--surface);
+  box-shadow: inset 0 6px 6px -6px rgba(28, 27, 24, 0.18);
+}
+
+.rt-custom + .rt-section {
+  border-top: 1px solid color-mix(in srgb, var(--outline-variant) 72%, transparent);
 }
 
 .rt-between {
@@ -678,6 +783,71 @@
   font-weight: 600 !important;
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* ---- 1行モードの行送りボタン（横書きは右端、縦書きは下端の中央） ---- */
+.rt-nav {
+  position: fixed;
+  top: 50%;
+  right: 20px;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rt-nav.is-vertical {
+  top: auto;
+  right: 50%;
+  bottom: 20px;
+  transform: translateX(50%);
+  /* 縦書きは「次の行」が左 */
+  flex-direction: row-reverse;
+}
+
+.rt-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(214, 214, 208, 0.92);
+  color: #2b2a26;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rt-nav-btn:hover {
+  background: rgba(232, 232, 226, 0.98);
+}
+
+.rt-nav-btn:active {
+  transform: scale(0.94);
+}
+
+.rt-nav-btn svg {
+  width: 28px;
+  height: 28px;
+}
+
+.rt-nav-prev svg {
+  transform: rotate(180deg);
+}
+
+.is-vertical .rt-nav-prev svg {
+  transform: rotate(-90deg);
+}
+
+.is-vertical .rt-nav-next svg {
+  transform: rotate(90deg);
 }
 
 /* ---- ガイド終了ボタン（画面上部） ---- */

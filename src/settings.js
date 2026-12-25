@@ -1,8 +1,9 @@
+import { GAP_MAX, SHARED_DEFAULTS } from "./shared.js";
+
+export { GAP_MAX, PRESETS } from "./shared.js";
+
 export const DEFAULT_SETTINGS = Object.freeze({
-  gapPx: 120,
-  gapColor: "rgba(143, 184, 154, 0.25)",
-  overlayColor: "rgba(15, 23, 42, 0.82)",
-  blendMultiply: false,
+  ...SHARED_DEFAULTS,
   verticalWriting: false,
   pageFontSizePercent: 100,
   pageLineHeightPercent: 100,
@@ -10,7 +11,6 @@ export const DEFAULT_SETTINGS = Object.freeze({
 });
 
 export const GAP_MIN = 24;
-export const GAP_MAX = 400;
 export const FONT_SCALE_PERCENTS = [100, 150, 200];
 export const LINE_SCALE_PERCENTS = [100, 200, 400];
 
@@ -65,6 +65,7 @@ export function normalizeSettings(raw, base = DEFAULT_SETTINGS) {
     gapColor: isCssColor(merged.gapColor) ? merged.gapColor : base.gapColor,
     overlayColor: isCssColor(merged.overlayColor) ? merged.overlayColor : base.overlayColor,
     blendMultiply: !!merged.blendMultiply,
+    lineModeEnabled: !!merged.lineModeEnabled,
     verticalWriting: !!merged.verticalWriting,
     pageFontSizePercent: normalizeFontSizePercent(merged.pageFontSizePercent),
     pageLineHeightPercent: normalizeLineHeightPercent(merged.pageLineHeightPercent),

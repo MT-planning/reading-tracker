@@ -1,3 +1,4 @@
+import { LineMode } from "./line-mode.js";
 import { DEFAULT_SETTINGS, normalizeSettings } from "./settings.js";
 
 export const HOST_ATTR = "data-reading-tracker";
@@ -82,6 +83,11 @@ export class Overlay {
     this.raf = 0;
     this.x = 0;
     this.y = 0;
+    /** ガイドの位置を固定中か */
+    this.locked = false;
+    /** 固定後に一度ガイドの外へ出たか（出た後に戻ると固定を解除する） */
+    this.lockLeft = false;
+    this.line = new LineMode(this);
   }
 
   get mounted() {
@@ -94,6 +100,7 @@ export class Overlay {
     this.fitScreen = !!fitScreen;
     this.x = window.innerWidth / 2;
     this.y = window.innerHeight / 2;
+    this.exitLineMode();
 
     const host = document.createElement("div");
     host.setAttribute(HOST_ATTR, "overlay");
@@ -130,7 +137,25 @@ export class Overlay {
       if (!e.touches || !e.touches.length || this.shouldIgnoreEvent(e)) return;
       this.moveTo(e.touches[0].clientX, e.touches[0].clientY);
     };
-    window.addEventListener("resize", () => this.scheduleLayout(), { signal });
+    const onResize = () => {
+      this.line.column = null;
+      this.scheduleLayout();
+    };
+    // ガイドの上でダブルクリックすると、その位置に固定する
+    const onDoubleClick = (e) => {
+      if (this.fitScreen || this.shouldIgnoreEvent(e) || !this.isInGuide(e.clientX, e.clientY)) return;
+      this.x = e.clientX;
+      this.y = e.clientY;
+      this.lock();
+      this.scheduleLayout();
+    };
+    // ウィンドウの外へ出た場合も「ガイドの外へ出た」とみなす
+    const onPointerOut = (e) => {
+      if (this.locked && !e.relatedTarget) this.lockLeft = true;
+    };
+    window.addEventListener("resize", onResize, { signal });
+    document.addEventListener("dblclick", onDoubleClick, { capture: true, passive: true, signal });
+    document.addEventListener("pointerout", onPointerOut, { capture: true, passive: true, signal });
     document.addEventListener("pointermove", onPointer, { capture: true, passive: true, signal });
     document.addEventListener("pointerdown", onPointer, { capture: true, passive: true, signal });
     document.addEventListener("touchmove", onTouch, { capture: true, passive: true, signal });
@@ -145,6 +170,7 @@ export class Overlay {
       this.abort?.abort();
     } catch (_) {}
     this.abort = null;
+    this.exitLineMode();
     cancelAnimationFrame(this.raf);
     this.host?.remove();
     this.host = null;
@@ -153,8 +179,16 @@ export class Overlay {
   }
 
   update(settings) {
+    const prev = this.settings;
     this.settings = normalizeSettings(settings);
     if (!this.mounted) return;
+    const next = this.settings;
+    if (prev.lineModeEnabled && !next.lineModeEnabled) {
+      this.exitLineMode();
+    } else if (prev.gapPx !== next.gapPx || prev.verticalWriting !== next.verticalWriting) {
+      // 行の高さ合わせをやめて設定値に戻す
+      this.line.reset();
+    }
     this.applyAppearance();
     this.applyPageStyle();
     this.scheduleLayout();
@@ -162,13 +196,61 @@ export class Overlay {
 
   setFitScreen(on) {
     this.fitScreen = !!on;
+    if (this.fitScreen) this.exitLineMode();
     if (this.mounted) this.scheduleLayout();
   }
 
+  /** ポインタに追従する。固定中は、一度ガイドの外へ出てから戻ったときに追従を再開する */
   moveTo(x, y) {
+    if (this.locked) {
+      if (!this.isInGuide(x, y)) {
+        this.lockLeft = true;
+        return;
+      }
+      if (!this.lockLeft) return;
+      this.locked = false;
+    }
     this.x = x;
     this.y = y;
+    this.line.reset();
     this.scheduleLayout();
+  }
+
+  lock() {
+    this.locked = true;
+    this.lockLeft = false;
+  }
+
+  isInGuide(x, y) {
+    if (this.fitScreen) return true;
+    const half = this.gapPx / 2;
+    return Math.abs(this.settings.verticalWriting ? x - this.x : y - this.y) <= half;
+  }
+
+  /** 1行モードの動きを止め、ポインタに追従する状態へ戻す */
+  exitLineMode() {
+    this.line.reset();
+    this.locked = false;
+    this.lockLeft = false;
+  }
+
+  /** 1行モードで 1 行送る（動かせたら true） */
+  stepLine(kind) {
+    return this.line.step(kind);
+  }
+
+  /** 現在のガイドの太さ */
+  get gapPx() {
+    return this.line.gapPx ?? this.settings.gapPx;
+  }
+
+  /** innerWidth/Height はスクロールバーを含み、はみ出して横スクロールが出るため表示領域の寸法を使う */
+  viewport() {
+    const docEl = document.documentElement;
+    return {
+      vw: Math.min(window.innerWidth, docEl.clientWidth || window.innerWidth),
+      vh: Math.min(window.innerHeight, docEl.clientHeight || window.innerHeight),
+    };
   }
 
   applyAppearance() {
@@ -211,13 +293,10 @@ export class Overlay {
   layout() {
     if (!this.els) return;
     const { top, bottom, left, right, gap } = this.els;
-    // innerWidth/Height はスクロールバーを含み、はみ出して横スクロールが出るため表示領域の寸法を使う
-    const docEl = document.documentElement;
-    const vw = Math.min(window.innerWidth, docEl.clientWidth || window.innerWidth);
-    const vh = Math.min(window.innerHeight, docEl.clientHeight || window.innerHeight);
+    const { vw, vh } = this.viewport();
     const vertical = this.settings.verticalWriting;
-    const half = this.settings.gapPx / 2;
-    const clamp = (v, max) => Math.max(0, Math.min(max, v));
+    const half = this.gapPx / 2;
+    const clamp = (v, max) => Math.round(Math.max(0, Math.min(max, v)));
     // Fit Screen はポインタ位置によらず画面全体を帯にする
     const span = (pos, max) => (this.fitScreen ? [0, max] : [clamp(pos - half, max), clamp(pos + half, max)]);
     const place = (el, l, t, w, h) => {
@@ -241,6 +320,20 @@ export class Overlay {
       place(gap, 0, start, vw, end - start);
       hide(left);
       hide(right);
+    }
+
+    // 1行モードでは文字がある範囲だけをガイドにする。分割したマスクは境目に細い線が出るため、
+    // 外側は大きな影 1 枚で覆う
+    const cross = !this.fitScreen && this.line.cross;
+    if (cross) {
+      const max = vertical ? vh : vw;
+      const c0 = clamp(cross.c0, max);
+      const size = Math.max(0, clamp(cross.c1, max) - c0);
+      gap.style[vertical ? "top" : "left"] = `${c0}px`;
+      gap.style[vertical ? "height" : "width"] = `${size}px`;
+      gap.style.boxShadow = `0 0 0 ${Math.max(vw, vh) * 2}px var(--rt-color)`;
+      gap.style.borderRadius = `${Math.round(Math.min(8, this.gapPx / 4))}px`;
+      [top, bottom, left, right].forEach(hide);
     }
   }
 }

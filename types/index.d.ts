@@ -1,5 +1,5 @@
 export interface ReadingTrackerSettings {
-  /** 読む帯の高さ（縦書き時は幅）px。24〜400 */
+  /** 読む帯の高さ（縦書き時は幅）px。24〜800 */
   gapPx: number;
   /** 読む帯の色（CSS の色。rgba 推奨） */
   gapColor: string;
@@ -7,6 +7,8 @@ export interface ReadingTrackerSettings {
   overlayColor: string;
   /** 「文字くっきり」：ガイドを乗算（mix-blend-mode: multiply）で重ねる */
   blendMultiply: boolean;
+  /** 1行モード（矢印キーや画面のボタンで 1 行ずつ送る。ベータ） */
+  lineModeEnabled: boolean;
   /** 縦書きモード（帯が左右方向に追従） */
   verticalWriting: boolean;
   /** ページの文字サイズ。100 / 150 / 200 */

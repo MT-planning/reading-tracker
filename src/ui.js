@@ -5,6 +5,7 @@ import {
   GAP_MIN,
   FONT_SCALE_PERCENTS,
   LINE_SCALE_PERCENTS,
+  PRESETS,
   buildRgba,
   parseRgbaColor,
 } from "./settings.js";
@@ -31,6 +32,22 @@ const ICONS = {
     '<svg class="rt-icon-fit-exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
+ICONS.customize = '<svg class="rt-icon-customize" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" fill="currentColor"/></svg>';
+ICONS.chevron = '<svg class="rt-icon-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" fill="currentColor"/></svg>';
+ICONS.arrow =
+  '<svg class="rt-icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5l7 7 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+const PRESET_LABELS = {
+  "filter-green": "themeFilterGreen",
+  "filter-yellow": "themeFilterYellow",
+  "mask-green": "themeMaskGreen",
+  "mask-yellow": "themeMaskYellow",
+};
+
+/** 行送りボタンを押し続けたときの連続送り */
+const REPEAT_DELAY_MS = 400;
+const REPEAT_INTERVAL_MS = 140;
+
 const FONT_GLYPH_PX = { 100: 14, 150: 20, 200: 26 };
 const LINE_GAP_PX = { 100: 3, 200: 6, 400: 8 };
 
@@ -56,7 +73,7 @@ export class Ui {
   /**
    * @param {object} controller
    * @param {{ messages: Record<string,string>, position: string, launcher: boolean, closeButton: boolean,
-   *   shortcuts: boolean, fontPicker: boolean, zIndex: number }} opts
+   *   shortcuts: boolean, fontPicker: boolean, zIndex: number, onStepLine: (kind: "prev" | "next") => void }} opts
    */
   constructor(controller, opts) {
     this.c = controller;
@@ -68,6 +85,9 @@ export class Ui {
     this.root = null;
     this.fonts = null;
     this.open = false;
+    /** 色の調整欄を開いているか（保存しない） */
+    this.customOpen = false;
+    this.repeatTimer = 0;
   }
 
   mount() {
@@ -86,6 +106,14 @@ export class Ui {
       (p) =>
         `<button type="button" data-line-scale="${p}" aria-label="${p === 100 ? t.scaleNormal : `${p / 100}x`}" aria-pressed="false"><span class="rt-lines" style="gap:${LINE_GAP_PX[p]}px"><span></span><span></span><span></span></span></button>`
     ).join("");
+    const presetButtons = Object.entries(PRESETS)
+      .map(([id, p]) => {
+        const colors = `--swatch-gap:${buildRgba(p.gapHex, p.gapAlpha)};--swatch-mask:${buildRgba(p.maskHex, p.maskAlpha)}`;
+        return `<button type="button" class="rt-preset" data-preset="${id}" aria-pressed="false"><span class="rt-swatch" style="${colors}"></span><span>${t[PRESET_LABELS[id]] || id}</span></button>`;
+      })
+      .join("");
+    const navButton = (kind) =>
+      `<button type="button" class="rt-nav-btn rt-nav-${kind}" data-step="${kind}" aria-label="${t[`${kind}Line`]}" title="${t[`${kind}Line`]}">${ICONS.arrow}</button>`;
     const showFontPicker = this.opts.fontPicker && supportsLocalFonts();
 
     root.innerHTML = `
@@ -93,6 +121,7 @@ export class Ui {
 <div class="rt-ui pos-${pos}${this.opts.launcher ? "" : " no-launcher"}">
   ${this.opts.launcher ? `<button type="button" class="rt-launcher" data-el="launcher" aria-label="${t.launcher}" aria-expanded="false" aria-controls="rt-panel">${ICONS.launcher}</button>` : ""}
   ${this.opts.closeButton ? `<button type="button" class="rt-close-guide" data-el="closeGuide" hidden>${t.closeGuide}</button>` : ""}
+  <div class="rt-nav" data-el="nav" hidden>${navButton("prev")}${navButton("next")}</div>
   <section class="rt-panel" id="rt-panel" data-el="panel" role="dialog" aria-label="${t.panelTitle}" hidden>
     <header class="rt-head">
       <div class="rt-head-row">
@@ -107,13 +136,15 @@ export class Ui {
     <div class="rt-body">
       <div class="rt-card">
         <div class="rt-section">
-          <span class="rt-label" data-el="gapLabel">${t.gap}</span>
+          <span class="rt-label">${t.theme}</span>
+          <div class="rt-presets" role="group" aria-label="${t.theme}">${presetButtons}</div>
+          <button type="button" class="rt-customize" data-el="customize" aria-expanded="false" aria-controls="rt-custom">${ICONS.customize}<span>${t.customize}</span>${ICONS.chevron}</button>
+        </div>
+        <div class="rt-custom" id="rt-custom" data-el="custom" hidden>
+        <div class="rt-section">
+          <span class="rt-label">${t.gapColor}</span>
           <div class="rt-row">
-            <input type="range" class="rt-slider" data-el="gapPx" min="${GAP_MIN}" max="${GAP_MAX}" step="2" aria-label="${t.gap}">
-            <output class="rt-chip" data-el="gapPxOut"></output>
-          </div>
-          <div class="rt-row">
-            <input type="color" class="rt-color" data-el="gapHex" aria-label="${t.gap}">
+            <input type="color" class="rt-color" data-el="gapHex" aria-label="${t.gapColor}">
             <div class="rt-alpha">
               <span class="rt-label">${t.opacity}</span>
               <div class="rt-row">
@@ -136,10 +167,14 @@ export class Ui {
             </div>
           </div>
         </div>
+        </div>
         <div class="rt-section">
-          <div class="rt-row rt-between">
-            <span class="rt-label" style="margin:0">${t.blend}</span>
-            <label class="rt-switch"><input type="checkbox" data-el="blend" aria-label="${t.blend}"><span class="rt-track"><span class="rt-thumb"></span></span></label>
+          <span class="rt-label">${t.thickness}</span>
+          <div class="rt-row rt-row--tight">
+            <span class="rt-slider-end" aria-hidden="true">${t.thin}</span>
+            <input type="range" class="rt-slider" data-el="gapPx" min="${GAP_MIN}" max="${GAP_MAX}" step="2" aria-label="${t.thickness}">
+            <span class="rt-slider-end" aria-hidden="true">${t.thick}</span>
+            <output class="rt-chip" data-el="gapPxOut"></output>
           </div>
         </div>
         <div class="rt-section">
@@ -148,6 +183,16 @@ export class Ui {
             <span class="rt-toggle-label" data-el="labelH">${t.horizontal}</span>
             <label class="rt-switch"><input type="checkbox" data-el="vertical" aria-label="${t.writing}: ${t.vertical}"><span class="rt-track"><span class="rt-thumb"></span></span></label>
             <span class="rt-toggle-label rt-toggle-label--end" data-el="labelV">${t.vertical}</span>
+          </div>
+        </div>
+        <div class="rt-section">
+          <div class="rt-row rt-between">
+            <span class="rt-label rt-label--inline">${t.blend}</span>
+            <label class="rt-switch"><input type="checkbox" data-el="blend" aria-label="${t.blend}"><span class="rt-track"><span class="rt-thumb"></span></span></label>
+          </div>
+          <div class="rt-row rt-between">
+            <span class="rt-label rt-label--inline">${t.lineMode}</span>
+            <label class="rt-switch"><input type="checkbox" data-el="lineMode" aria-label="${t.lineMode}"><span class="rt-track"><span class="rt-thumb"></span></span></label>
           </div>
         </div>
       </div>
@@ -169,6 +214,7 @@ export class Ui {
       </div>
     </div>
     <footer class="rt-foot">
+      <p data-el="lineKeys" hidden><span class="rt-kbd" data-el="lineKeysLabel"></span> ${t.shortcutLine}</p>
       ${this.opts.shortcuts ? `<p>${t.shortcuts}:</p><p><span class="rt-kbd">Alt + Shift + G</span> ${t.shortcutGuide}</p><p><span class="rt-kbd">Alt + Shift + F</span> ${t.shortcutFit}</p><p><span class="rt-kbd">Esc</span> ${t.shortcutEsc}</p>` : ""}
       <button type="button" class="rt-link-btn" data-el="reset">${t.reset}</button>
     </footer>
@@ -190,6 +236,10 @@ export class Ui {
 
   unmount() {
     this.fontInputDebounced?.cancel();
+    this.stopRepeat();
+    this.abort?.abort();
+    this.abort = null;
+    this.customOpen = false;
     this.fontListEl = null;
     this.host?.remove();
     this.host = null;
@@ -203,6 +253,49 @@ export class Ui {
     if (!this.host) return false;
     const path = typeof e.composedPath === "function" ? e.composedPath() : [];
     return path.includes(this.host);
+  }
+
+  /** 設定パネルの中の操作か（行送りボタンなどは含まない） */
+  isInPanel(e) {
+    return !!this.el?.panel && e.composedPath().includes(this.el.panel);
+  }
+
+  stopRepeat() {
+    clearTimeout(this.repeatTimer);
+    this.repeatTimer = 0;
+  }
+
+  /** 行送りボタン。押し続けると連続で送る */
+  wireNav() {
+    const step = this.opts.onStepLine;
+    this.root.querySelectorAll("[data-step]").forEach((btn) => {
+      const kind = btn.getAttribute("data-step");
+      const repeat = () => {
+        step(kind);
+        this.repeatTimer = setTimeout(repeat, REPEAT_INTERVAL_MS);
+      };
+      btn.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        // フォーカスの移動や文字の選択を防ぐ
+        e.preventDefault();
+        this.stopRepeat();
+        step(kind);
+        this.repeatTimer = setTimeout(repeat, REPEAT_DELAY_MS);
+        try {
+          btn.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      });
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        btn.addEventListener(type, () => this.stopRepeat());
+      }
+      // キーボードや支援技術で押した場合（ポインタ操作は pointerdown で処理済み）
+      btn.addEventListener("click", (e) => {
+        if (e.detail === 0) step(kind);
+      });
+      btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    });
+    this.abort = new AbortController();
+    window.addEventListener("blur", () => this.stopRepeat(), { signal: this.abort.signal });
   }
 
   setOpen(open) {
@@ -223,12 +316,34 @@ export class Ui {
     const { el, c } = this;
     const change = (patch) => c.update(patch);
 
-    el.launcher?.addEventListener("click", () => c.togglePanel());
+    el.launcher?.addEventListener("click", () => {
+      c.togglePanel();
+      // 拡張機能版と同じく、パネルを開いたらガイドも表示する
+      if (this.open) c.start();
+    });
+    this.wireNav();
     el.closePanel.addEventListener("click", () => c.closePanel());
     el.closeGuide?.addEventListener("click", () => c.stop());
     el.run.addEventListener("click", () => c.toggle());
     el.fit.addEventListener("click", () => c.toggleFitScreen());
-    el.reset.addEventListener("click", () => c.reset());
+    el.reset.addEventListener("click", () => {
+      this.customOpen = false;
+      c.reset();
+    });
+    this.root.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = PRESETS[btn.getAttribute("data-preset")];
+        this.customOpen = false;
+        change({
+          gapColor: buildRgba(p.gapHex, p.gapAlpha),
+          overlayColor: buildRgba(p.maskHex, p.maskAlpha),
+        });
+      });
+    });
+    el.customize.addEventListener("click", () => {
+      this.customOpen = !this.customOpen;
+      this.render();
+    });
 
     el.gapPx.addEventListener("input", () => {
       el.gapPxOut.textContent = el.gapPx.value;
@@ -247,6 +362,7 @@ export class Ui {
     color(el.maskHex, el.maskAlpha, el.maskAlphaOut, "overlayColor");
 
     el.blend.addEventListener("change", () => change({ blendMultiply: el.blend.checked }));
+    el.lineMode.addEventListener("change", () => change({ lineModeEnabled: el.lineMode.checked }));
     el.vertical.addEventListener("change", () => change({ verticalWriting: el.vertical.checked }));
 
     this.root.querySelectorAll("[data-font-scale]").forEach((btn) => {
@@ -286,18 +402,37 @@ export class Ui {
     el.fit.setAttribute("aria-label", fit ? t.fitOff : t.fitOn);
     el.fit.title = fit ? t.fitOff : t.fitOn;
 
-    el.gapLabel.textContent = s.verticalWriting ? t.gapVertical : t.gap;
+    const showNav = active && !fit && s.lineModeEnabled;
+    if (!showNav) this.stopRepeat();
+    el.nav.hidden = !showNav;
+    el.nav.classList.toggle("is-vertical", s.verticalWriting);
+    el.lineMode.checked = s.lineModeEnabled;
+    el.lineKeys.hidden = !s.lineModeEnabled;
+    el.lineKeysLabel.textContent = s.verticalWriting ? "→ / ←" : "↑ / ↓";
+
     el.gapPx.value = String(s.gapPx);
     el.gapPxOut.textContent = String(s.gapPx);
 
-    const gap = parseRgbaColor(s.gapColor, "#8fb89a", 25);
+    const gap = parseRgbaColor(s.gapColor, "#a5cfad", 20);
     el.gapHex.value = gap.hex;
     el.gapAlpha.value = String(gap.alphaPercent);
     el.gapAlphaOut.textContent = `${gap.alphaPercent}%`;
-    const mask = parseRgbaColor(s.overlayColor, "#0f172a", 82);
+    const mask = parseRgbaColor(s.overlayColor, "#92dd92", 50);
     el.maskHex.value = mask.hex;
     el.maskAlpha.value = String(mask.alphaPercent);
     el.maskAlphaOut.textContent = `${mask.alphaPercent}%`;
+
+    // 色と不透明度が一致するテーマを選択中にする。どれとも違えばカスタマイズ中
+    const preset = Object.keys(PRESETS).find((id) => {
+      const p = PRESETS[id];
+      return p.gapHex === gap.hex && p.gapAlpha === gap.alphaPercent && p.maskHex === mask.hex && p.maskAlpha === mask.alphaPercent;
+    });
+    this.root.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", btn.getAttribute("data-preset") === preset ? "true" : "false");
+    });
+    el.customize.classList.toggle("is-on", !preset);
+    el.customize.setAttribute("aria-expanded", this.customOpen ? "true" : "false");
+    el.custom.hidden = !this.customOpen;
 
     el.blend.checked = s.blendMultiply;
     el.vertical.checked = s.verticalWriting;
