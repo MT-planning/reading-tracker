@@ -17,10 +17,10 @@
   "homepage": "https://reading-tracker.app/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/MT-planning/reading-tracker.git"
+    "url": "git+https://github.com/MT-planning/reading-tracker.js.git"
   },
   "bugs": {
-    "url": "https://github.com/MT-planning/reading-tracker/issues"
+    "url": "https://github.com/MT-planning/reading-tracker.js/issues"
   },
   "type": "module",
   "main": "./dist/reading-tracker.esm.js",
