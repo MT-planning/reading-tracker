@@ -27,14 +27,14 @@ Chrome 拡張機能「[リーディングトラッカー](https://reading-tracke
 `</body>` の直前に次の1行を追加します。
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@mt-planning/reading-tracker@0.2.0/dist/reading-tracker.min.js" data-auto-init></script>
+<script src="https://cdn.jsdelivr.net/npm/@mt-planning/reading-tracker@0.2.1/dist/reading-tracker.min.js" data-auto-init></script>
 ```
 
 オプションは `data-*` 属性で指定できます。
 
 ```html
 <script
-  src="https://cdn.jsdelivr.net/npm/@mt-planning/reading-tracker@0.2.0/dist/reading-tracker.min.js"
+  src="https://cdn.jsdelivr.net/npm/@mt-planning/reading-tracker@0.2.1/dist/reading-tracker.min.js"
   data-auto-init
   data-position="bottom-left"
   data-content-selector="article"

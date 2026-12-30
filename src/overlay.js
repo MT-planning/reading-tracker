@@ -15,6 +15,42 @@ const OVERLAY_CSS = [
 const TEXT_TAGS =
   "p,li,td,th,dt,dd,blockquote,figcaption,article,section,main,aside,h1,h2,h3,h4,h5,h6,pre,code,label,a,span,div,em,strong,small,caption,summary,details,ul,ol,dl,table";
 
+/**
+ * アイコンフォントを使う要素（フォント変更の対象から外す）。
+ * Material Icons などは「arrow_drop_down」のような英単語を専用フォントで絵に変えるため、
+ * フォントを上書きすると英単語がそのまま見えてしまう。よく使われるクラス名で判定する。
+ */
+const ICON_SELECTORS = [
+  // Google 系（Material Icons / Material Symbols / Google Symbols）
+  '[class*="material-icons"]',
+  '[class*="material-symbols"]',
+  '[class*="google-symbols"]',
+  // Font Awesome
+  ".fa",
+  ".fas",
+  ".far",
+  ".fal",
+  ".fat",
+  ".fad",
+  ".fab",
+  ".fa-solid",
+  ".fa-regular",
+  ".fa-light",
+  ".fa-thin",
+  ".fa-duotone",
+  ".fa-brands",
+  // Bootstrap Icons / Glyphicons / IcoMoon などの慣例的な命名
+  ".bi",
+  '[class^="bi-"]',
+  '[class*=" bi-"]',
+  ".glyphicon",
+  '[class^="icon-"]',
+  '[class*=" icon-"]',
+];
+
+/** アイコン要素とその中身を除外する :not()（::before / ::after もこの条件で外れる） */
+const ICON_EXCLUDE = `:not(${ICON_SELECTORS.flatMap((sel) => [sel, `${sel} *`]).join(",")})`;
+
 function buildFontFamilyCssValue(raw) {
   const s = String(raw || "").trim();
   if (!s || /[;{}<>\n\r]/.test(s)) return "";
@@ -40,25 +76,25 @@ export function buildPageStyleCss(settings, contentSelector = "body") {
     parts.push(`body{font-size:100%!important}`);
   }
 
-  const decl = [];
-  if (s.pageLineHeightPercent !== 100) {
-    decl.push(`line-height:${s.pageLineHeightPercent / 100}!important`);
-  }
-  const fontCss = buildFontFamilyCssValue(s.pageFontFamily);
-  if (fontCss) decl.push(`font-family:${fontCss}!important`);
-
-  if (decl.length) {
+  /** 対象セレクタ一覧（extraExclude はアイコン除外など、追加で外す条件） */
+  const buildSelectors = (extraExclude) => {
     const scope = `:is(${contentSelector || "body"})`;
-    const not = `:not([${HOST_ATTR}])`;
-    const selectors = [
-      `${scope}`,
+    const not = `:not([${HOST_ATTR}])${extraExclude}`;
+    return [
+      `${scope}${extraExclude}`,
       `${scope} *${not}`,
       `${scope} *${not}::before`,
       `${scope} *${not}::after`,
       ...TEXT_TAGS.split(",").map((tag) => `${scope} ${tag}${not}`),
-    ];
-    parts.push(`${selectors.join(",")}{${decl.join(";")}}`);
+    ].join(",");
+  };
+
+  if (s.pageLineHeightPercent !== 100) {
+    parts.push(`${buildSelectors("")}{line-height:${s.pageLineHeightPercent / 100}!important}`);
   }
+  // フォントだけはアイコン要素に適用しない（アイコンが英単語の文字に化けるのを防ぐ）
+  const fontCss = buildFontFamilyCssValue(s.pageFontFamily);
+  if (fontCss) parts.push(`${buildSelectors(ICON_EXCLUDE)}{font-family:${fontCss}!important}`);
 
   return parts.join("");
 }

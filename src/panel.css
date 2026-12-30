@@ -14,7 +14,7 @@
 }
 
 .rt-ui {
-  --primary: #0b57d0;
+  --primary: #2f5d9a;
   --on-primary: #ffffff;
   --surface: #f3efe6;
   --surface-lowest: #fffdf8;
@@ -53,6 +53,13 @@
   font: inherit;
   color: inherit;
   margin: 0;
+}
+
+/* 淡い青のボタンは背景との差が小さいので、細い枠線で輪郭を示す（背景とのコントラスト 3:1 以上）。
+   詳細度を 0 にして、フォーカス時の太い枠（:focus-visible）が必ず優先されるようにしている */
+:where(.is-active .rt-run-main, .rt-run-fit[aria-pressed="false"], .rt-text-btn) {
+  outline: 1px solid color-mix(in srgb, var(--primary) 75%, var(--surface-lowest));
+  outline-offset: -1px;
 }
 
 .rt-ui :focus-visible {
